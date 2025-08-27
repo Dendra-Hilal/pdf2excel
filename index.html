@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Konverter PDF ke Excel</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        background-color: #f4f4f9;
+        margin: 0;
+      }
+      .container {
+        background: white;
+        padding: 40px;
+        border-radius: 8px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        text-align: center;
+      }
+      h1 {
+        color: #333;
+      }
+      input[type="file"] {
+        border: 2px dashed #ccc;
+        padding: 20px;
+        border-radius: 5px;
+        cursor: pointer;
+        display: block;
+        margin: 20px auto;
+      }
+      input[type="file"]::file-selector-button {
+        background-color: #007bff;
+        color: white;
+        border: none;
+        padding: 10px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      button {
+        background-color: #28a745;
+        color: white;
+        padding: 12px 25px;
+        border: none;
+        border-radius: 5px;
+        font-size: 16px;
+        cursor: pointer;
+        transition: background-color 0.3s;
+      }
+      button:disabled {
+        background-color: #aaa;
+        cursor: not-allowed;
+      }
+      #status {
+        margin-top: 20px;
+        font-weight: bold;
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Unggah PDF untuk Dikonversi ke Excel</h1>
+      <form id="uploadForm">
+        <input type="file" id="pdfFile" name="pdfFile" accept=".pdf" required />
+        <button type="submit">Konversi Sekarang</button>
+      </form>
+      <div id="status"></div>
+    </div>
+
+    <script>
+      const form = document.getElementById("uploadForm");
+      const statusDiv = document.getElementById("status");
+      const submitButton = form.querySelector("button");
+      const fileInput = document.getElementById("pdfFile");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        if (!fileInput.files.length) {
+          statusDiv.textContent = "Silakan pilih file PDF terlebih dahulu.";
+          statusDiv.style.color = "red";
+          return;
+        }
+
+        statusDiv.textContent = "Mengonversi file, harap tunggu... ⏳";
+        statusDiv.style.color = "#555";
+        submitButton.disabled = true;
+
+        const formData = new FormData();
+        formData.append("pdfFile", fileInput.files[0]);
+
+        try {
+          const response = await fetch("/convert", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.style.display = "none";
+            a.href = url;
+            // Ambil nama file dari header atau berikan nama default
+            const contentDisposition = response.headers.get("content-disposition");
+            let filename = "hasil_konversi.xlsx";
+            if (contentDisposition) {
+              const filenameMatch = contentDisposition.match(/filename="(.+?)"/);
+              if (filenameMatch.length > 1) {
+                filename = filenameMatch[1];
+              }
+            }
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            statusDiv.textContent = "Konversi berhasil! File telah diunduh. ✅";
+            statusDiv.style.color = "green";
+          } else {
+            const errorText = await response.text();
+            statusDiv.textContent = `Gagal: ${errorText}`;
+            statusDiv.style.color = "red";
+          }
+        } catch (error) {
+          statusDiv.textContent = "Terjadi kesalahan jaringan atau server.";
+          statusDiv.style.color = "red";
+        } finally {
+          submitButton.disabled = false;
+          form.reset(); // Bersihkan input file setelah selesai
+        }
+      });
+    </script>
+  </body>
+</html>
